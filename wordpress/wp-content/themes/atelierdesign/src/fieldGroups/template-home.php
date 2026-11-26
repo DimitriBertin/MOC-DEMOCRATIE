@@ -13,30 +13,51 @@ acf_add_local_field_group([
 
   
 
-    // Thematiques a la une
+    // Articles a la une (a cote de la revue a la une)
     [
-      'key' => 'field-home-thematique-tab',
-      'label' => 'Thematique',
+      'key' => 'field-home-articles-une-tab',
+      'label' => 'Articles a la une',
       'type' => 'tab',
       'no_preference' => 0,
     ],
     [
-      'key' => 'field-home-thematiques-featured',
-      'label' => 'Thematiques a la une',
-      'name' => 'thematiques_featured',
+      'key' => 'field-home-articles-une-auto',
+      'label' => 'Selection automatique',
+      'name' => 'articles_une_auto',
+      'type' => 'true_false',
+      'instructions' => 'Active : les 4 premiers articles de la revue a la une (dernier numero publie) remontent automatiquement, dans l\'ordre du sommaire. Desactive : choisir les articles a la main.',
+      'default_value' => 1,
+      'ui' => 1,
+      'ui_on_text' => 'Auto',
+      'ui_off_text' => 'Custom',
+    ],
+    [
+      'key' => 'field-home-articles-une',
+      'label' => 'Articles a la une',
+      'name' => 'articles_une',
       'type' => 'relationship',
-      'instructions' => 'Selectionner 4 thematiques a mettre en avant. L\'ordre de selection est conserve (glisser-deposer pour reordonner).',
+      'instructions' => 'Choisir jusqu\'a 4 articles. L\'ordre de selection est conserve (glisser-deposer pour reordonner). Si aucun article n\'est choisi, la selection automatique prend le relais.',
       'required' => 0,
-      'post_type' => ['thematique',],
+      'post_type' => ['post'],
+      'post_status' => ['publish'],
       'taxonomy' => [],
       'filters' => [
         0 => 'search',
       ],
-      'elements' => [],
-      'min' => 4,
+      'elements' => ['featured_image'],
+      'min' => '',
       'max' => 4,
-      'return_format' => 'object',
+      'return_format' => 'id',
       'bidirectional' => 0,
+      'conditional_logic' => [
+        [
+          [
+            'field' => 'field-home-articles-une-auto',
+            'operator' => '!=',
+            'value' => '1',
+          ],
+        ],
+      ],
     ],
 
     [

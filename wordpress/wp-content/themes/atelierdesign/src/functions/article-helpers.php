@@ -676,3 +676,72 @@ if (!function_exists('ad_numero_image')) {
         return $thumb_id ? wp_get_attachment_image($thumb_id, $size, false, $attrs) : '';
     }
 }
+
+
+/* ─────────────────────────────────────────────
+ * Home : articles a la une
+ * ───────────────────────────────────────────── */
+
+if (!function_exists('ad_get_home_featured_article_ids')) {
+    /**
+     * Articles affiches a cote de la revue a la une sur la home.
+     *
+     * - Auto (champ `articles_une_auto` actif, par defaut) : articles du numero
+     *   a la une, dans l'ordre du sommaire (champ "Articles du numero"), avec
+     *   repli sur les articles dont le champ `numero` pointe vers ce numero.
+     * - Custom : relation `articles_une` (4 max). Vide -> repli sur l'auto.
+     *
+     * @param int|null $numero_id Numero a la une (dernier numero publie)
+     * @param int|null $page_id   Page Home (defaut : page courante)
+     * @param int      $limit
+     * @return int[]
+     */
+    function ad_get_home_featured_article_ids($numero_id, $page_id = null, $limit = 4) {
+        $page_id = $page_id ?: get_the_ID();
+        $auto    = function_exists('get_field') ? get_field('articles_une_auto', $page_id) : true;
+        // Jamais enregistre (null) = auto par defaut
+        $auto    = ($auto === null || $auto === '') ? true : (bool) $auto;
+
+        $is_published_post = function ($id) {
+            return $id > 0 && get_post_type($id) === 'post' && get_post_status($id) === 'publish';
+        };
+
+        if (!$auto) {
+            $custom = function_exists('get_field') ? (array) get_field('articles_une', $page_id) : [];
+            $ids    = [];
+            foreach ($custom as $item) {
+                $id = $item instanceof WP_Post ? $item->ID : (int) $item;
+                if ($is_published_post($id)) {
+                    $ids[] = $id;
+                }
+            }
+            $ids = array_values(array_unique($ids));
+            if (!empty($ids)) {
+                return array_slice($ids, 0, $limit);
+            }
+        }
+
+        if (!$numero_id) {
+            return [];
+        }
+
+        $ids = function_exists('ad_get_numero_article_ids') ? ad_get_numero_article_ids($numero_id) : [];
+
+        if (empty($ids)) {
+            $ids = get_posts([
+                'post_type'      => 'post',
+                'post_status'    => 'publish',
+                'posts_per_page' => $limit,
+                'fields'         => 'ids',
+                'orderby'        => 'date',
+                'order'          => 'DESC',
+                'meta_query'     => [[
+                    'key'   => 'numero',
+                    'value' => (int) $numero_id,
+                ]],
+            ]);
+        }
+
+        return array_slice(array_map('intval', $ids), 0, $limit);
+    }
+}

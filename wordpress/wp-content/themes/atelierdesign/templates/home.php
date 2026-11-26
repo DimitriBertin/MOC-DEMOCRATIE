@@ -11,8 +11,20 @@
 <?php get_template_part('src/components/header/markup', 'header'); ?>
 <main id="template-home">
   <?php 
-  $fields = get_fields(); 
-  $featured_themes = $fields['thematiques_featured'];
+  $fields = get_fields();
+
+  // Revue a la une = dernier numero publie
+  $latest = get_posts([
+    'post_type'      => 'numero',
+    'post_status'    => 'publish',
+    'posts_per_page' => 1,
+    'orderby'        => 'date',
+    'order'          => 'DESC',
+  ]);
+  $latest_numero = $latest[0] ?? null;
+
+  // Articles a la une : auto (articles de la revue) ou custom (relation, 4 max)
+  $featured_articles = ad_get_home_featured_article_ids($latest_numero ? $latest_numero->ID : null, get_the_ID(), 4);
   ?>
   <article class="article">
 
@@ -22,51 +34,52 @@
       <div class="col-span-1 min-w-0 flex flex-col ">
         <div class="flex-grid flex-grid-cols-1 md:h-full home-featured-numero">
           <?php
-            $latest = get_posts([
-              'post_type'      => 'numero',
-              'post_status'    => 'publish',
-              'posts_per_page' => 1,
-              'orderby'        => 'date',
-              'order'          => 'DESC',
-            ]);
-            
-            $latest_numero = $latest[0] ?? null;
-            get_template_part('src/components/_numero-card/markup', null, [ 'post_id'  => $latest_numero->ID, 'variant' => 'home' ]);
+            if ($latest_numero) get_template_part('src/components/_numero-card/markup', null, [ 'post_id'  => $latest_numero->ID, 'variant' => 'home' ]);
           ?>
         </div>
       </div>
 
-      <!-- FEATURED THEMATIQUE -->
+      <!-- ARTICLES A LA UNE (articles de la revue a la une, ou selection custom) -->
+      <?php if (!empty($featured_articles)): ?>
       <div class="col-span-1 min-w-0 overflow-hidden">
-        <!-- THEMATIQUE CARDS -->
         <div class="grid md:grid-cols-2 @sm:gap-[18px] @md/lg:gap-[18px]">
-          <?php foreach($featured_themes as $theme):
-            $pid = $theme->ID;
+          <?php foreach($featured_articles as $pid):
+            $article_title = get_the_title($pid);
+            $main_thematiques = function_exists('ad_get_main_thematiques') ? ad_get_main_thematiques($pid) : [];
             ?>
-            <a href="<?= get_permalink($pid) ?>" class="theme-card group col-span-1 @sm:h-[288px] @md/lg:h-[288px] bg-dark-green overflow-hidden @sm:rounded-xl @md/lg:rounded-xl relative">
+            <a href="<?= esc_url(get_permalink($pid)) ?>" class="theme-card home-article-card group col-span-1 @sm:h-[288px] @md/lg:h-[288px] bg-dark-green overflow-hidden @sm:rounded-xl @md/lg:rounded-xl relative">
               <div class="theme-card-content flex flex-col @sm:gap-[12px] @md/lg:gap-[12px] @sm:px-[20px] @sm:py-[20px] @md/lg:px-[20px] @md/lg:py-[20px] relative z-[1] justify-end h-full autoscale-children">
-                <div class="badge-wrapper flex justify-start">
-                  <div class="badge-surface">
-                    <?php echo esc_html(get_the_title($pid)); ?>
-                  </div>
+                <?php if (!empty($main_thematiques)): ?>
+                <div class="badge-wrapper flex flex-wrap justify-start @sm:gap-1 @md/lg:gap-1">
+                  <?php foreach ($main_thematiques as $main_thematique): ?>
+                    <div class="badge-surface">
+                      <?= esc_html(get_the_title($main_thematique->ID)); ?>
+                    </div>
+                  <?php endforeach; ?>
                 </div>
+                <?php endif; ?>
                 <h3 class="post-title autoscale text-white font-bold @sm:text-[18px] @md/lg:text-[18px] @sm:leading-[20px] @md/lg:leading-[20px] @sm:pr-4 @lg/md:pr-4 group-hover:opacity-80 transition-opacity duration-200">
-                  <?= get_field('title', $pid) ?>
+                  <?= esc_html($article_title) ?>
                 </h3>
               </div>
               <div class="absolute z-0 inset-0">
                 <?php
-                  echo get_the_post_thumbnail($pid, 'medium_large', [
-                    'class' => 'w-full h-full object-cover group-hover:scale-105 duration-300 group-hover:duration-1000 transition-transform',
-                    'loading' => 'lazy',
-                    'alt' => esc_attr(get_the_title($pid)),
-                  ]);
+                  if (has_post_thumbnail($pid)) {
+                    echo get_the_post_thumbnail($pid, 'medium_large', [
+                      'class' => 'w-full h-full object-cover group-hover:scale-105 duration-300 group-hover:duration-1000 transition-transform',
+                      'loading' => 'lazy',
+                      'alt' => esc_attr($article_title),
+                    ]);
+                  } elseif (function_exists('ad_render_card_placeholder')) {
+                    ad_render_card_placeholder($pid, $article_title);
+                  }
                 ?>
               </div>
             </a>
           <?php endforeach; ?>
         </div>
       </div>
+      <?php endif; ?>
     </section>
 
     <section class="py-section theme-light-green-70 bg-layout-main px-container">
